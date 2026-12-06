@@ -1,0 +1,6 @@
+{
+  "name": "Quản lý hồ sơ Chi bộ",
+  "description": "Phần mềm quản lý thông tin Chi bộ, danh sách đảng viên hỗ trợ nhập và cập nhật từ file Excel mẫu, sổ thu chi quỹ và sổ công văn.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

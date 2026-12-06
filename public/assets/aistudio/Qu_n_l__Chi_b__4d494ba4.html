@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quản lý Chi bộ</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#faf7f5;--card:#fff;--tx:#222;--mu:#6b6b6b;--bd:#e3dcd8;--pr:#b3261e;--pr2:#fdecea;--ok:#1b7a3d;--no:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a1716;--card:#262221;--tx:#eee;--mu:#a9a09c;--bd:#3d3735;--pr:#ff8a80;--pr2:#3a2523;--ok:#6fd68f;--no:#ff8a80}}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--pr);color:#fff;padding:14px 16px;font-weight:700;font-size:18px}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) header{color:#1a1716}}
+nav{display:flex;gap:4px;padding:8px 8px 0;border-bottom:1px solid var(--bd);overflow-x:auto}
+nav button{border:0;background:none;color:var(--mu);padding:10px 14px;font:inherit;font-weight:600;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+nav button.on{color:var(--pr);border-color:var(--pr)}
+main{max-width:900px;margin:0 auto;padding:14px}
+.tab{display:none}.tab.on{display:block}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:14px}
+h3{margin:0 0 10px;font-size:16px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+label{display:block;font-size:12px;color:var(--mu);margin-bottom:2px}
+input,select,textarea{width:100%;padding:8px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--tx);font:inherit}
+button.b{background:var(--pr);color:#fff;border:0;border-radius:6px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) button.b{color:#1a1716}}
+button.x{background:none;border:0;color:var(--no);cursor:pointer;font-size:16px}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.sum div{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px;text-align:center}
+.sum b{display:block;font-size:17px}.t{color:var(--ok)}.c{color:var(--no)}
+.w{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}th{color:var(--mu);font-size:12px}
+td.r,th.r{text-align:right}.row{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.row>div{flex:1;min-width:120px}
+.mu{color:var(--mu);font-size:13px}
+</style></head><body>
+<header>☭ Quản lý hồ sơ Chi bộ <span id="sy" style="float:right;font-weight:400;font-size:12px"></span></header>
+<nav id="nav"><button class="on" data-t="t1">Thông tin chính</button><button data-t="t2">Thu – Chi</button><button data-t="t3">Công văn</button></nav>
+<main>
+<section class="tab on" id="t1">
+<div class="card"><h3>Thông tin Chi bộ</h3><div class="g" id="info"></div></div>
+<div class="card"><h3>Lưu trữ & Đồng bộ</h3><p class="mu" id="cs2">Mọi thay đổi tự động lưu sau ~1 giây.</p><p class="row"><button class="b" onclick="pickF()">Chọn file tự động lưu (OneDrive / Drive)</button><button class="b" onclick="dl()">Tải bản sao lưu</button><label class="b" style="margin:0;cursor:pointer">Nạp từ file<input type="file" accept=".json" id="imp" hidden></label></p><p class="mu">Mẹo: chọn file nằm trong thư mục đã đồng bộ của OneDrive hoặc Google Drive trên máy; mỗi lần nhập, file được ghi lại và tự lên đám mây.</p></div>
+<div class="card"><h3>Danh sách đảng viên</h3>
+<div class="row"><div><label>Họ tên</label><input id="mn"></div><div><label>Chức vụ</label><input id="mc" placeholder="Bí thư, Phó BT, Đảng viên…"></div><div><label>Ngày vào Đảng</label><input id="md" type="date"></div><button class="b" onclick="addM()">Thêm</button></div>
+<div class="w"><table><thead><tr><th>#</th><th>Họ tên</th><th>Chức vụ</th><th>Ngày vào Đảng</th><th></th></tr></thead><tbody id="mb"></tbody></table></div></div>
+</section>
+<section class="tab" id="t2">
+<div class="card"><div class="row"><div><label>Tháng</label><select id="mo"></select></div><div><label>Năm</label><input id="yr" type="number"></div><div><label>Quỹ tồn đầu năm (đ)</label><input id="open" type="number" min="0"></div><button class="b" onclick="xl()">Xuất Excel cả năm</button></div></div>
+<div class="sum"><div>Thu<b class="t" id="st"></b></div><div>Chi<b class="c" id="sc"></b></div><div>Tồn tháng<b id="sb"></b></div></div>
+<div class="card"><h3>Nhập khoản mới</h3><div class="g">
+<div><label>Loại</label><select id="ty"><option value="Thu">Thu</option><option value="Chi">Chi</option></select></div>
+<div><label>Danh mục</label><select id="cat"></select></div>
+<div><label>Số tiền (đ)</label><input id="am" type="number" min="0"></div>
+<div><label>Ngày</label><input id="dt" type="date"></div>
+<div><label>Nội dung</label><input id="nt"></div></div>
+<p><button class="b" onclick="addT()">Thêm khoản</button></p></div>
+<div class="card"><h3>Chi tiết tháng</h3><div class="w"><table><thead><tr><th>Ngày</th><th>Loại</th><th>Danh mục</th><th>Nội dung</th><th class="r">Số tiền</th><th></th></tr></thead><tbody id="tb"></tbody></table></div></div>
+<div class="card"><h3>Tổng hợp cả năm</h3><div class="w"><table><thead><tr><th>Tháng</th><th class="r">Thu</th><th class="r">Chi</th><th class="r">Tồn cuối tháng</th></tr></thead><tbody id="yb"></tbody></table></div></div>
+</section>
+<section class="tab" id="t3">
+<div class="card"><h3>Thêm công văn</h3><div class="g">
+<div><label>Loại</label><select id="ck"><option>Đến</option><option>Đi</option></select></div>
+<div><label>Số hiệu</label><input id="cs" placeholder="VD: 12-CV/ĐU"></div>
+<div><label>Ngày ban hành</label><input id="cd" type="date"></div>
+<div><label>Nơi gửi / nhận</label><input id="cp"></div>
+<div style="grid-column:1/-1"><label>Trích yếu</label><input id="cq"></div>
+<div><label>Ghi chú</label><input id="cn"></div></div>
+<p><button class="b" onclick="addC()">Thêm công văn</button></p></div>
+<div class="card"><div class="row"><div><label>Tìm kiếm</label><input id="cf" oninput="rC()" placeholder="Số hiệu, trích yếu, nơi gửi…"></div><div><label>Lọc</label><select id="cl" onchange="rC()"><option value="">Tất cả</option><option>Đến</option><option>Đi</option></select></div></div>
+<div class="w"><table><thead><tr><th>Loại</th><th>Số hiệu</th><th>Ngày</th><th>Nơi gửi/nhận</th><th>Trích yếu</th><th>Ghi chú</th><th></th></tr></thead><tbody id="cb"></tbody></table></div></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id),K="chibo_v1";
+const CAT={Thu:["Đảng phí","Quỹ / Hỗ trợ","Khác"],Chi:["Hành chính","Nước","Ăn","Thăm hỏi","Khen thưởng","Photo","Khác"]};
+const F=[["name","Tên Chi bộ"],["dang","Trực thuộc Đảng bộ"],["bt","Bí thư"],["pbt","Phó Bí thư"],["cu","Chi ủy viên"],["ngay","Ngày thành lập"],["dc","Địa chỉ / Đơn vị"],["sdt","Điện thoại"],["gc","Ghi chú"]];
+let D={info:{},mem:[],tx:[],cv:[],open:{}};
+try{const s=localStorage.getItem(K);if(s)D=Object.assign(D,JSON.parse(s))}catch(e){}
+function save(){try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}}
+const vnd=n=>(n||0).toLocaleString("vi-VN")+" đ",esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const now=new Date();
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button,.tab").forEach(e=>e.classList.remove("on"));b.classList.add("on");$(b.dataset.t).classList.add("on")});
+$("info").innerHTML=F.map(([k,l])=>`<div><label>${l}</label><input data-k="${k}" ${k=="ngay"?'type="date"':""} value="${esc(D.info[k])}"></div>`).join("");
+$("info").oninput=e=>{D.info[e.target.dataset.k]=e.target.value;save()};
+function rM(){$("mb").innerHTML=D.mem.map((m,i)=>`<tr><td>${i+1}</td><td>${esc(m.n)}</td><td>${esc(m.c)}</td><td>${esc(m.d)}</td><td><button class="x" onclick="D.mem.splice(${i},1);save();rM()">✕</button></td></tr>`).join("")||'<tr><td colspan="5" class="mu">Chưa có đảng viên.</td></tr>'}
+function addM(){if(!$("mn").value.trim())return;D.mem.push({n:$("mn").value.trim(),c:$("mc").value,d:$("md").value});["mn","mc","md"].forEach(i=>$(i).value="");save();rM()}
+$("mo").innerHTML=[...Array(12)].map((_,i)=>`<option value="${i+1}">T${i+1}</option>`).join("");
+$("mo").value=now.getMonth()+1;$("yr").value=now.getFullYear();
+function fillCat(){$("cat").innerHTML=CAT[$("ty").value].map(c=>`<option>${c}</option>`).join("")}
+$("ty").onchange=fillCat;fillCat();
+const Y=()=>+$("yr").value,M=()=>+$("mo").value;
+function sd(){const m=M(),y=Y();$("dt").value=`${y}-${String(m).padStart(2,"0")}-${String(Math.min(now.getDate(),28)).padStart(2,"0")}`}
+function addT(){const a=+$("am").value;if(!a||a<=0)return;D.tx.push({id:Date.now(),y:Y(),m:M(),t:$("ty").value,c:$("cat").value,a,d:$("dt").value,n:$("nt").value});$("am").value="";$("nt").value="";save();rT()}
+function delT(id){D.tx=D.tx.filter(x=>x.id!==id);save();rT()}
+function rT(){const y=Y(),m=M(),L=D.tx.filter(x=>x.y===y&&x.m===m).sort((a,b)=>(a.d||"").localeCompare(b.d||""));
+const t=L.filter(x=>x.t=="Thu").reduce((s,x)=>s+x.a,0),c=L.filter(x=>x.t=="Chi").reduce((s,x)=>s+x.a,0);
+$("st").textContent=vnd(t);$("sc").textContent=vnd(c);$("sb").textContent=vnd(t-c);
+$("open").value=D.open[y]||"";
+$("tb").innerHTML=L.map(x=>`<tr><td>${esc((x.d||"").split("-").reverse().join("/"))}</td><td class="${x.t=="Thu"?"t":"c"}">${x.t}</td><td>${esc(x.c)}</td><td>${esc(x.n)}</td><td class="r">${vnd(x.a)}</td><td><button class="x" onclick="delT(${x.id})">✕</button></td></tr>`).join("")||'<tr><td colspan="6" class="mu">Chưa có khoản nào trong tháng này.</td></tr>';
+let run=D.open[y]||0,h="";for(let i=1;i<=12;i++){const l=D.tx.filter(x=>x.y===y&&x.m===i),a=l.filter(x=>x.t=="Thu").reduce((s,x)=>s+x.a,0),b=l.filter(x=>x.t=="Chi").reduce((s,x)=>s+x.a,0);run+=a-b;h+=`<tr><td>T${i}</td><td class="r t">${vnd(a)}</td><td class="r c">${vnd(b)}</td><td class="r">${vnd(run)}</td></tr>`}$("yb").innerHTML=h}
+$("open").oninput=()=>{D.open[Y()]=+$("open").value||0;save();rT()};
+$("mo").onchange=()=>{sd();rT()};$("yr").onchange=()=>{sd();rT()};
+function addC(){if(!$("cq").value.trim()&&!$("cs").value.trim())return;D.cv.push({id:Date.now(),k:$("ck").value,s:$("cs").value,d:$("cd").value,p:$("cp").value,q:$("cq").value,n:$("cn").value});["cs","cd","cp","cq","cn"].forEach(i=>$(i).value="");save();rC()}
+function delC(id){D.cv=D.cv.filter(x=>x.id!==id);save();rC()}
+function rC(){const f=$("cf").value.toLowerCase(),k=$("cl").value;
+$("cb").innerHTML=D.cv.filter(x=>(!k||x.k===k)&&(!f||[x.s,x.p,x.q,x.n].join(" ").toLowerCase().includes(f))).sort((a,b)=>(b.d||"").localeCompare(a.d||"")).map(x=>`<tr><td>${x.k}</td><td>${esc(x.s)}</td><td>${esc((x.d||"").split("-").reverse().join("/"))}</td><td>${esc(x.p)}</td><td style="white-space:normal;min-width:180px">${esc(x.q)}</td><td>${esc(x.n)}</td><td><button class="x" onclick="delC(${x.id})">✕</button></td></tr>`).join("")||'<tr><td colspan="7" class="mu">Không có công văn.</td></tr>'}
+let db=null,fh=null,tmr=null;
+const stat=t=>$("sy").textContent=t;
+const _s=save;save=function(){D.t=Date.now();_s();clearTimeout(tmr);tmr=setTimeout(push,800);stat("Đang lưu…")};
+async function push(){const ok=["Trình duyệt"];
+if(db){try{await db.doc("chibo/data").set({json:JSON.stringify(D),t:D.t});ok.push("Cloud")}catch(e){}}
+if(fh){try{const w=await fh.createWritable();await w.write(JSON.stringify(D,null,1));await w.close();ok.push("File")}catch(e){stat("Lỗi ghi file");return}}
+stat("✓ Đã lưu: "+ok.join(" + ")+" "+new Date().toLocaleTimeString("vi-VN"))}
+async function pickF(){try{fh=await showSaveFilePicker({suggestedName:"chi-bo-du-lieu.json",types:[{description:"JSON",accept:{"application/json":[".json"]}}]});$("cs2").textContent="Đang tự động ghi vào: "+fh.name;push()}catch(e){fh=null;if(e&&e.name!=="AbortError")$("cs2").textContent="Khung hiện tại không cho ghi file trực tiếp. Hãy dùng 'Tải bản sao lưu' và lưu vào thư mục OneDrive/Drive."}}
+async function dl(){try{const d=await claude.use("downloads");if(!d)throw 0;await d.save({filename:"chi-bo-du-lieu.json",data:new Blob([JSON.stringify(D,null,1)],{type:"application/json"})})}catch(e){$("cs2").textContent="Không tải được bản sao lưu."}}
+$("imp").onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());D=Object.assign({info:{},mem:[],tx:[],cv:[],open:{}},j);save();apply()}catch(x){$("cs2").textContent="File không hợp lệ."}};
+function apply(){document.querySelectorAll("#info input").forEach(i=>i.value=D.info[i.dataset.k]||"");rM();rT();rC()}
+(async()=>{try{const c=await Promise.race([claude.use("db"),new Promise(r=>setTimeout(()=>r(null),10000))]);if(!c){stat("Lưu trên trình duyệt");return}db=c;const s=await db.doc("chibo/data").get();
+if(s.exists){const x=s.data();if((x.t||0)>(D.t||0)){D=Object.assign({info:{},mem:[],tx:[],cv:[],open:{}},JSON.parse(x.json));D.t=x.t;try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}apply()}}
+stat("✓ Đã kết nối lưu Cloud")}catch(e){stat("Lưu trên trình duyệt")}})();
+async function xl(){try{if(!window.XLSX)throw 1;const y=Y(),wb=XLSX.utils.book_new(),fd=d=>(d||"").split("-").reverse().join("/");
+const add=(n,r,w)=>{const s=XLSX.utils.aoa_to_sheet(r);s["!cols"]=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,s,n)};
+add("Thông tin",[["Mục","Nội dung"],...F.map(([k,l])=>[l,k=="ngay"?fd(D.info[k]):(D.info[k]||"")])],[24,50]);
+add("Đảng viên",[["STT","Họ tên","Chức vụ","Ngày vào Đảng"],...D.mem.map((m,i)=>[i+1,m.n,m.c,fd(m.d)])],[6,28,22,16]);
+const L=D.tx.filter(x=>x.y===y).sort((a,b)=>a.m-b.m||(a.d||"").localeCompare(b.d||""));
+const T=L.filter(x=>x.t=="Thu").reduce((s,x)=>s+x.a,0),C=L.filter(x=>x.t=="Chi").reduce((s,x)=>s+x.a,0);
+add("Thu-Chi "+y,[["Tháng","Ngày","Loại","Danh mục","Nội dung","Số tiền (đ)"],...L.map(x=>["T"+x.m,fd(x.d),x.t,x.c,x.n,x.a]),[],["","","","","Tổng thu",T],["","","","","Tổng chi",C],["","","","","Chênh lệch",T-C]],[8,12,8,16,36,16]);
+let run=D.open[y]||0;const R=[["Tháng","Thu (đ)","Chi (đ)","Tồn cuối tháng (đ)"],["Tồn đầu năm","","",run]];
+for(let i=1;i<=12;i++){const l=L.filter(x=>x.m===i),a=l.filter(x=>x.t=="Thu").reduce((s,x)=>s+x.a,0),b=l.filter(x=>x.t=="Chi").reduce((s,x)=>s+x.a,0);run+=a-b;R.push(["T"+i,a,b,run])}
+R.push(["Cả năm",T,C,run]);add("Tổng hợp "+y,R,[14,16,16,20]);
+const cs=[...new Set(L.map(x=>x.t+" - "+x.c))].sort();add("Theo danh mục",[["Danh mục","Tổng (đ)"],...cs.map(k=>[k,L.filter(x=>x.t+" - "+x.c===k).reduce((s,x)=>s+x.a,0)])],[30,16]);
+add("Công văn",[["Loại","Số hiệu","Ngày","Nơi gửi/nhận","Trích yếu","Ghi chú"],...D.cv.map(x=>[x.k,x.s,fd(x.d),x.p,x.q,x.n])],[8,16,12,24,50,24]);
+const buf=XLSX.write(wb,{type:"array",bookType:"xlsx"}),d=await claude.use("downloads");if(!d)throw 2;
+await d.save({filename:"chi-bo-"+y+".xlsx",data:buf});stat("✓ Đã xuất Excel")}catch(e){stat("Không xuất được Excel")}}
+sd();rM();rT();rC();
+</script></body></html>
