@@ -1,0 +1,356 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny global catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function parentBranchExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // --- Validation Blueprints (synchronized with firebase-blueprint.json) ---
+    function isValidBranchProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'dang', 'bt', 'pbt', 'cu', 'ngay', 'dc', 'sdt', 'gc', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'dang', 'bt', 'pbt', 'cu', 'ngay', 'dc', 'sdt', 'gc', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidString(data.name, 0, 200)
+        && isValidString(data.dang, 0, 200)
+        && isValidString(data.bt, 0, 120)
+        && isValidString(data.pbt, 0, 120)
+        && isValidString(data.cu, 0, 300)
+        && isValidString(data.ngay, 0, 20)
+        && isValidString(data.dc, 0, 300)
+        && isValidString(data.sdt, 0, 40)
+        && isValidString(data.gc, 0, 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPartyMember(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'n', 'c', 'd', 'ct', 'st', 'gc', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'n', 'c', 'd', 'ct', 'st', 'gc', 'ord', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidString(data.n, 1, 150)
+        && isValidString(data.c, 0, 120)
+        && isValidString(data.d, 0, 20)
+        && isValidString(data.ct, 0, 20)
+        && isValidString(data.st, 0, 60)
+        && isValidString(data.gc, 0, 500)
+        && (!('ord' in data) || (data.ord is int && data.ord >= 0 && data.ord <= 100000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'y', 'm', 't', 'c', 'a', 'd', 'n', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'y', 'm', 't', 'c', 'a', 'd', 'n', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.y is int && data.y >= 1930 && data.y <= 2100
+        && data.m is int && data.m >= 1 && data.m <= 12
+        && (data.t == 'Thu' || data.t == 'Chi')
+        && isValidString(data.c, 1, 80)
+        && (data.a is int || data.a is float) && data.a > 0 && data.a <= 1000000000000
+        && isValidString(data.d, 0, 20)
+        && isValidString(data.n, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOpeningBalance(data, userId, yearId) {
+      return data.keys().hasAll(['ownerId', 'year', 'amount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'year', 'amount', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.year is int && data.year >= 1930 && data.year <= 2100
+        && yearId == string(data.year)
+        && (data.amount is int || data.amount is float) && data.amount >= 0 && data.amount <= 1000000000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDispatch(data, userId) {
+      return data.keys().hasAll(['ownerId', 'k', 's', 'd', 'p', 'q', 'n', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'k', 's', 'd', 'p', 'q', 'n', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && (data.k == 'Đến' || data.k == 'Đi')
+        && isValidString(data.s, 0, 80)
+        && isValidString(data.d, 0, 20)
+        && isValidString(data.p, 0, 200)
+        && isValidString(data.q, 0, 1000)
+        && isValidString(data.n, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVoucherTemplate(val) {
+      return val in [
+        'nuoc_uong_thang',
+        'hop_cuoi_nam',
+        'tien_an',
+        'danh_sach_tham_hoi',
+        'phieu_tham_hoi',
+        'chi_ho_tro',
+        'danh_sach_thu'
+      ];
+    }
+
+    function isValidVoucher(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'txId', 'txType', 'txCategory', 'templateId',
+          'fileName', 'folderPath', 'branchName', 'title', 'location',
+          'voucherDate', 'leftSignerTitle', 'leftSignerName',
+          'rightSignerTitle', 'rightSignerName', 'amountColLabel',
+          'detailColLabel', 'totalAmount', 'rows', 'createdAtMs',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'txId', 'txType', 'txCategory', 'templateId',
+          'fileName', 'folderPath', 'branchName', 'title', 'location',
+          'voucherDate', 'leftSignerTitle', 'leftSignerName',
+          'rightSignerTitle', 'rightSignerName', 'amountColLabel',
+          'detailColLabel', 'totalAmount', 'rows', 'createdAtMs',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.txId is int && data.txId >= 0
+        && (data.txType == 'Thu' || data.txType == 'Chi')
+        && isValidString(data.txCategory, 0, 80)
+        && isValidVoucherTemplate(data.templateId)
+        && isValidString(data.fileName, 1, 180)
+        && isValidString(data.folderPath, 0, 120)
+        && isValidString(data.branchName, 0, 200)
+        && isValidString(data.title, 1, 300)
+        && isValidString(data.location, 0, 120)
+        && isValidString(data.voucherDate, 0, 20)
+        && isValidString(data.leftSignerTitle, 0, 120)
+        && isValidString(data.leftSignerName, 0, 120)
+        && isValidString(data.rightSignerTitle, 0, 120)
+        && isValidString(data.rightSignerName, 0, 120)
+        && isValidString(data.amountColLabel, 0, 80)
+        && isValidString(data.detailColLabel, 0, 80)
+        && (data.totalAmount is int || data.totalAmount is float) && data.totalAmount >= 0 && data.totalAmount <= 1000000000000
+        && data.rows is list && data.rows.size() >= 1 && data.rows.size() <= 200 && data.rows[0] is map
+        && data.createdAtMs is int && data.createdAtMs >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidBranchProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidBranchProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'dang', 'bt', 'pbt', 'cu', 'ngay', 'dc', 'sdt', 'gc', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId)
+        && isValidId(userId)
+        && existing().ownerId == request.auth.uid;
+
+      match /members/{memberId} {
+        allow get: if isOwner(userId)
+          && isValidId(memberId)
+          && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(memberId)
+          && isValidPartyMember(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentBranchExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(memberId)
+          && isValidPartyMember(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'n', 'c', 'd', 'ct', 'st', 'gc', 'ord', 'updatedAt'
+          ])
+          && parentBranchExists(userId);
+        allow delete: if isOwner(userId)
+          && isValidId(memberId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      match /transactions/{transactionId} {
+        allow get: if isOwner(userId)
+          && isValidId(transactionId)
+          && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(transactionId)
+          && isValidTransaction(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentBranchExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(transactionId)
+          && isValidTransaction(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'y', 'm', 't', 'c', 'a', 'd', 'n', 'updatedAt'
+          ])
+          && parentBranchExists(userId);
+        allow delete: if isOwner(userId)
+          && isValidId(transactionId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      match /openingBalances/{yearId} {
+        allow get: if isOwner(userId)
+          && isValidId(yearId)
+          && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(yearId)
+          && isValidOpeningBalance(incoming(), userId, yearId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentBranchExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(yearId)
+          && isValidOpeningBalance(incoming(), userId, yearId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().year == existing().year
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'amount', 'updatedAt'
+          ])
+          && parentBranchExists(userId);
+        allow delete: if isOwner(userId)
+          && isValidId(yearId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      match /dispatches/{dispatchId} {
+        allow get: if isOwner(userId)
+          && isValidId(dispatchId)
+          && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(dispatchId)
+          && isValidDispatch(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentBranchExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(dispatchId)
+          && isValidDispatch(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'k', 's', 'd', 'p', 'q', 'n', 'updatedAt'
+          ])
+          && parentBranchExists(userId);
+        allow delete: if isOwner(userId)
+          && isValidId(dispatchId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      match /vouchers/{voucherId} {
+        allow get: if isOwner(userId)
+          && isValidId(voucherId)
+          && existing().ownerId == request.auth.uid;
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(voucherId)
+          && isValidVoucher(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentBranchExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(voucherId)
+          && isValidVoucher(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'txId', 'txType', 'txCategory', 'templateId', 'fileName',
+            'folderPath', 'branchName', 'title', 'location', 'voucherDate',
+            'leftSignerTitle', 'leftSignerName', 'rightSignerTitle',
+            'rightSignerName', 'amountColLabel', 'detailColLabel',
+            'totalAmount', 'rows', 'updatedAt'
+          ])
+          && parentBranchExists(userId);
+        allow delete: if isOwner(userId)
+          && isValidId(voucherId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

@@ -386,10 +386,13 @@ export function parseMembersWorkbook(
       warnings.push(`Ngày chính thức: ${officialParsed.warning}`);
     }
 
+    const fileOrderIdx = parsedRows.length;
     parsedRows.push({
       rowIndex: r + 1, // 1-based Excel row number
       member: {
         id: createId(),
+        ord: fileOrderIdx,
+        origOrd: fileOrderIdx,
         n: rawName,
         c: rawRole || 'Đảng viên',
         d: joinParsed.value,
@@ -521,8 +524,8 @@ export function buildDiffPreview(
     ];
 
     compareFields.forEach(({ field, label, isDate }) => {
-      const nextVal = (parsed.member[field] || '').trim();
-      const prevVal = (current[field] || '').trim();
+      const nextVal = String(parsed.member[field] ?? '').trim();
+      const prevVal = String(current[field] ?? '').trim();
       if (nextVal && nextVal !== prevVal) {
         changes.push({
           field,
@@ -549,7 +552,7 @@ export function buildDiffPreview(
 }
 
 /**
- * Applies the confirmed diff items to the existing members array.
+ * Applies the confirmed diff items to the existing members array while strictly preserving Excel file order.
  */
 export function applyMemberImport(
   existing: PartyMember[],
@@ -563,9 +566,11 @@ export function applyMemberImport(
   const selectedItems = items.filter((item) => item.selected && item.status !== 'invalid');
 
   if (mode === 'replace') {
-    const nextMembers = selectedItems.map((item) => ({
+    const nextMembers = selectedItems.map((item, idx) => ({
       ...item.incoming,
       id: item.incoming.id || createId(),
+      ord: idx,
+      origOrd: idx,
     }));
     return {
       nextMembers,
@@ -574,35 +579,169 @@ export function applyMemberImport(
     };
   }
 
-  const nextMembers = existing.map((m) => ({ ...m }));
+  // When existing list is empty, preserve exact file order directly
+  if (existing.length === 0) {
+    const nextMembers = selectedItems
+      .filter((item) => item.status === 'add')
+      .map((item, idx) => ({
+        ...item.incoming,
+        id: item.incoming.id || createId(),
+        ord: idx,
+        origOrd: idx,
+      }));
+    return {
+      nextMembers,
+      addedCount: nextMembers.length,
+      updatedCount: 0,
+    };
+  }
+
+  const working = existing.map((m) => ({ ...m }));
   let addedCount = 0;
   let updatedCount = 0;
 
+  if (mode === 'merge') {
+    // Update matched members in place and follow the imported file's exact order for all rows present in the file,
+    // keeping any members outside the file in their existing relative order afterward.
+    const usedExisting = new Set<number>();
+    const orderedFromFile: PartyMember[] = [];
+
+    items.forEach((item) => {
+      if (item.status === 'invalid') return;
+
+      if (item.existingIndex !== undefined && working[item.existingIndex] && !usedExisting.has(item.existingIndex)) {
+        usedExisting.add(item.existingIndex);
+        const target = working[item.existingIndex];
+        if (item.status === 'update' && item.selected) {
+          orderedFromFile.push({
+            ...target,
+            n: item.incoming.n || target.n,
+            c: item.incoming.c || target.c,
+            d: item.incoming.d || target.d,
+            ct: item.incoming.ct || target.ct || '',
+            st: item.incoming.st || target.st || '',
+            gc: item.incoming.gc || target.gc || '',
+          });
+          updatedCount += 1;
+        } else {
+          orderedFromFile.push(target);
+        }
+      } else if (item.status === 'add' && item.selected) {
+        orderedFromFile.push({
+          ...item.incoming,
+          id: item.incoming.id || createId(),
+        });
+        addedCount += 1;
+      }
+    });
+
+    const remainingExisting = working.filter((_, idx) => !usedExisting.has(idx));
+    const nextMembers = [...orderedFromFile, ...remainingExisting].map((m, idx) => ({
+      ...m,
+      ord: idx,
+      origOrd: idx,
+    }));
+
+    return { nextMembers, addedCount, updatedCount };
+  }
+
+  // Mode === 'append': keep existing order intact, append new rows in exact Excel file order
   selectedItems.forEach((item) => {
     if (item.status === 'add') {
-      nextMembers.push({
+      working.push({
         ...item.incoming,
         id: item.incoming.id || createId(),
       });
       addedCount += 1;
-    } else if (item.status === 'update' && item.existingIndex !== undefined) {
-      const target = nextMembers[item.existingIndex];
-      if (target) {
-        nextMembers[item.existingIndex] = {
-          ...target,
-          n: item.incoming.n || target.n,
-          c: item.incoming.c || target.c,
-          d: item.incoming.d || target.d,
-          ct: item.incoming.ct || target.ct || '',
-          st: item.incoming.st || target.st || '',
-          gc: item.incoming.gc || target.gc || '',
-        };
-        updatedCount += 1;
-      }
     }
   });
 
+  const nextMembers = working.map((m, idx) => ({
+    ...m,
+    ord: idx,
+    origOrd: m.origOrd ?? idx,
+  }));
+
   return { nextMembers, addedCount, updatedCount };
+}
+
+/**
+ * Returns formal Vietnamese Party Branch role hierarchy rank (lower = higher precedence).
+ */
+export function getPartyRoleRank(role?: string): number {
+  const norm = normalizeText(role || '');
+  if (!norm) return 6;
+  // Phó Bí thư (check BEFORE Bí thư since "pho bi thu" contains "bi thu")
+  if (
+    norm.includes('pho bi thu') ||
+    norm.startsWith('p.bi thu') ||
+    norm.startsWith('p. bi thu') ||
+    norm.startsWith('p bi thu') ||
+    norm === 'pbt' ||
+    norm === 'p.bt'
+  ) {
+    return 2;
+  }
+  if (norm.includes('bi thu') || norm === 'bt') {
+    return 1;
+  }
+  if (
+    norm.includes('chi uy') ||
+    norm.includes('uy vien') ||
+    norm.includes('cap uy') ||
+    norm.startsWith('uv') ||
+    norm === 'cuv'
+  ) {
+    return 3;
+  }
+  if (norm.includes('to truong')) return 4;
+  if (norm.includes('to pho')) return 5;
+  if (norm.includes('du bi')) return 7;
+  if (norm.includes('dang vien') || norm === 'dv') return 6;
+  return 8;
+}
+
+/**
+ * Stable sort by Party role hierarchy, preserving each member's original file order (origOrd) within the same role.
+ */
+export function sortMembersByRole(members: PartyMember[]): PartyMember[] {
+  return members
+    .map((member, idx) => ({
+      member: {
+        ...member,
+        origOrd: member.origOrd ?? member.ord ?? idx,
+      },
+      currentIdx: idx,
+      rank: getPartyRoleRank(member.c),
+    }))
+    .sort((a, b) => {
+      if (a.rank !== b.rank) return a.rank - b.rank;
+      const origA = a.member.origOrd ?? a.currentIdx;
+      const origB = b.member.origOrd ?? b.currentIdx;
+      if (origA !== origB) return origA - origB;
+      return a.currentIdx - b.currentIdx;
+    })
+    .map((entry, idx) => ({
+      ...entry.member,
+      ord: idx,
+    }));
+}
+
+/**
+ * Restores members back to their original imported file order (origOrd).
+ */
+export function restoreMembersOriginalOrder(members: PartyMember[]): PartyMember[] {
+  return members
+    .map((member, idx) => ({
+      member,
+      currentIdx: idx,
+      orig: member.origOrd ?? idx,
+    }))
+    .sort((a, b) => (a.orig !== b.orig ? a.orig - b.orig : a.currentIdx - b.currentIdx))
+    .map((entry, idx) => ({
+      ...entry.member,
+      ord: idx,
+    }));
 }
 
 /**
@@ -686,10 +825,12 @@ export function exportAnnualExcel(data: ChiBoData, year: number): void {
 
   // 4. Tổng hợp 12 tháng
   let running = Number(data.open[String(year)] || 0);
+  const openingYear = running;
   const summaryRows: Array<Array<string | number>> = [
-    ['Tháng', 'Thu (đ)', 'Chi (đ)', 'Tồn cuối tháng (đ)'],
-    ['Tồn đầu năm', '', '', running],
+    ['Tháng', 'Thu (đ)', 'Chi (đ)', 'Chênh lệch (đ)', 'Tồn cuối tháng (đ)'],
+    ['Tồn đầu năm', '', '', '', running],
   ];
+  const monthlyStats: Array<{ month: number; inc: number; exp: number; closing: number }> = [];
   for (let i = 1; i <= 12; i++) {
     const monthTx = yearTx.filter((x) => x.m === i);
     const inc = monthTx
@@ -699,12 +840,31 @@ export function exportAnnualExcel(data: ChiBoData, year: number): void {
       .filter((x) => x.t === 'Chi')
       .reduce((sum, x) => sum + x.a, 0);
     running += inc - exp;
-    summaryRows.push([`T${i}`, inc, exp, running]);
+    monthlyStats.push({ month: i, inc, exp, closing: running });
+    summaryRows.push([`T${i}`, inc, exp, inc - exp, running]);
   }
-  summaryRows.push(['Cả năm', totalIncome, totalExpense, running]);
-  addSheet(`Tổng hợp ${year}`, summaryRows, [14, 16, 16, 20]);
+  summaryRows.push(['Cả năm', totalIncome, totalExpense, totalIncome - totalExpense, running]);
+  addSheet(`Tổng hợp ${year}`, summaryRows, [14, 16, 16, 16, 20]);
 
-  // 5. Theo danh mục
+  // 5. Tổng hợp theo Quý
+  const quarterRows: Array<Array<string | number>> = [
+    ['Quý', 'Các tháng', 'Tồn đầu quý (đ)', 'Tổng thu (đ)', 'Tổng chi (đ)', 'Chênh lệch (đ)', 'Tồn cuối quý (đ)'],
+  ];
+  let qOpen = openingYear;
+  for (let q = 1; q <= 4; q++) {
+    const startM = (q - 1) * 3 + 1;
+    const endM = q * 3;
+    const qSlice = monthlyStats.filter((m) => m.month >= startM && m.month <= endM);
+    const qInc = qSlice.reduce((s, m) => s + m.inc, 0);
+    const qExp = qSlice.reduce((s, m) => s + m.exp, 0);
+    const qClose = qOpen + qInc - qExp;
+    quarterRows.push([`Quý ${q}`, `T${startM} – T${endM}`, qOpen, qInc, qExp, qInc - qExp, qClose]);
+    qOpen = qClose;
+  }
+  quarterRows.push(['Cả năm', 'T1 – T12', openingYear, totalIncome, totalExpense, totalIncome - totalExpense, running]);
+  addSheet(`Theo Quý ${year}`, quarterRows, [12, 12, 18, 16, 16, 16, 18]);
+
+  // 6. Theo danh mục
   const catKeys = [...new Set(yearTx.map((x) => `${x.t} - ${x.c}`))].sort();
   addSheet(
     'Theo danh mục',
@@ -720,7 +880,7 @@ export function exportAnnualExcel(data: ChiBoData, year: number): void {
     [30, 16]
   );
 
-  // 6. Công văn
+  // 7. Công văn
   addSheet(
     'Công văn',
     [
@@ -736,3 +896,162 @@ export function exportAnnualExcel(data: ChiBoData, year: number): void {
   });
   triggerBlobDownload(blob, `chi-bo-${year}.xlsx`);
 }
+
+/**
+ * Exports a focused Monthly, Quarterly, or Annual Income/Expense Summary Report to Excel.
+ */
+export function exportPeriodFinanceReportExcel(
+  data: ChiBoData,
+  params: {
+    periodType: 'month' | 'quarter' | 'year';
+    year: number;
+    month: number;
+    quarter: number;
+  }
+): void {
+  const { periodType, year, month, quarter } = params;
+  const wb = XLSX.utils.book_new();
+  const addSheet = (
+    name: string,
+    rows: Array<Array<string | number>>,
+    widths: number[]
+  ) => {
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols'] = widths.map((wch) => ({ wch }));
+    XLSX.utils.book_append_sheet(wb, ws, name);
+  };
+
+  const yearTx = data.tx
+    .filter((x) => x.y === year)
+    .sort((a, b) => a.m - b.m || (a.d || '').localeCompare(b.d || ''));
+
+  const startMonth =
+    periodType === 'month' ? month : periodType === 'quarter' ? (quarter - 1) * 3 + 1 : 1;
+  const endMonth =
+    periodType === 'month' ? month : periodType === 'quarter' ? quarter * 3 : 12;
+
+  const yearOpening = Number(data.open[String(year)] || 0);
+  const priorTx = yearTx.filter((x) => x.m < startMonth);
+  const priorDelta = priorTx.reduce((s, x) => s + (x.t === 'Thu' ? x.a : -x.a), 0);
+  const periodOpening = yearOpening + priorDelta;
+
+  const periodTx = yearTx.filter((x) => x.m >= startMonth && x.m <= endMonth);
+  const totalThu = periodTx.filter((x) => x.t === 'Thu').reduce((s, x) => s + x.a, 0);
+  const totalChi = periodTx.filter((x) => x.t === 'Chi').reduce((s, x) => s + x.a, 0);
+  const netDelta = totalThu - totalChi;
+  const periodClosing = periodOpening + netDelta;
+
+  const periodLabel =
+    periodType === 'month'
+      ? `Tháng ${month}/${year}`
+      : periodType === 'quarter'
+        ? `Quý ${quarter}/${year} (T${startMonth}–T${endMonth})`
+        : `Năm ${year}`;
+
+  const overviewRows: Array<Array<string | number>> = [
+    ['BÁO CÁO TỔNG HỢP THU – CHI QUỸ CHI BỘ'],
+    ['Đơn vị', data.info.name || 'Chi bộ'],
+    ['Trực thuộc', data.info.dang || ''],
+    ['Kỳ báo cáo', periodLabel],
+    [''],
+    ['Chỉ tiêu', 'Số tiền (đ)'],
+    ['Quỹ tồn đầu kỳ', periodOpening],
+    ['Tổng thu trong kỳ', totalThu],
+    ['Tổng chi trong kỳ', totalChi],
+    ['Chênh lệch thu – chi', netDelta],
+    ['Quỹ tồn cuối kỳ', periodClosing],
+  ];
+
+  // Breakdown rows by month inside the selected period
+  overviewRows.push(['']);
+  overviewRows.push(['CHI TIẾT THEO THÁNG TRONG KỲ']);
+  overviewRows.push(['Tháng', 'Tồn đầu tháng (đ)', 'Thu (đ)', 'Chi (đ)', 'Chênh lệch (đ)', 'Tồn cuối tháng (đ)']);
+  let cursor = periodOpening;
+  for (let m = startMonth; m <= endMonth; m++) {
+    const mTx = periodTx.filter((x) => x.m === m);
+    const inc = mTx.filter((x) => x.t === 'Thu').reduce((s, x) => s + x.a, 0);
+    const exp = mTx.filter((x) => x.t === 'Chi').reduce((s, x) => s + x.a, 0);
+    const close = cursor + inc - exp;
+    overviewRows.push([`Tháng ${m}`, cursor, inc, exp, inc - exp, close]);
+    cursor = close;
+  }
+
+  addSheet('Tổng hợp', overviewRows, [24, 20, 16, 16, 16, 20]);
+
+  // If annual report, include Quarterly comparison sheet
+  if (periodType === 'year') {
+    const qRows: Array<Array<string | number>> = [
+      ['Quý', 'Giai đoạn', 'Tồn đầu quý (đ)', 'Tổng thu (đ)', 'Tổng chi (đ)', 'Chênh lệch (đ)', 'Tồn cuối quý (đ)'],
+    ];
+    let qRun = yearOpening;
+    for (let q = 1; q <= 4; q++) {
+      const sM = (q - 1) * 3 + 1;
+      const eM = q * 3;
+      const qList = yearTx.filter((x) => x.m >= sM && x.m <= eM);
+      const qThu = qList.filter((x) => x.t === 'Thu').reduce((s, x) => s + x.a, 0);
+      const qChi = qList.filter((x) => x.t === 'Chi').reduce((s, x) => s + x.a, 0);
+      const qEnd = qRun + qThu - qChi;
+      qRows.push([`Quý ${q}`, `Tháng ${sM} – ${eM}`, qRun, qThu, qChi, qThu - qChi, qEnd]);
+      qRun = qEnd;
+    }
+    qRows.push(['Cả năm', 'Tháng 1 – 12', yearOpening, totalThu, totalChi, netDelta, periodClosing]);
+    addSheet('Theo Quý', qRows, [12, 16, 18, 16, 16, 16, 18]);
+  }
+
+  // Category breakdown sheet
+  const catMap = new Map<string, { type: string; cat: string; count: number; total: number }>();
+  periodTx.forEach((x) => {
+    const key = `${x.t}__${x.c}`;
+    const existing = catMap.get(key) || { type: x.t, cat: x.c, count: 0, total: 0 };
+    existing.count += 1;
+    existing.total += x.a;
+    catMap.set(key, existing);
+  });
+  const catList = Array.from(catMap.values()).sort((a, b) =>
+    a.type === b.type ? b.total - a.total : a.type === 'Thu' ? -1 : 1
+  );
+  addSheet(
+    'Theo danh mục',
+    [
+      ['Loại', 'Danh mục', 'Số khoản', 'Tổng tiền (đ)', 'Tỷ trọng (%)'],
+      ...catList.map((item) => {
+        const base = item.type === 'Thu' ? totalThu : totalChi;
+        const pct = base > 0 ? Number(((item.total / base) * 100).toFixed(1)) : 0;
+        return [item.type, item.cat, item.count, item.total, pct];
+      }),
+    ],
+    [10, 26, 12, 18, 14]
+  );
+
+  // Detailed transactions sheet
+  addSheet(
+    'Chi tiết giao dịch',
+    [
+      ['STT', 'Tháng', 'Ngày', 'Loại', 'Danh mục', 'Nội dung', 'Số tiền (đ)'],
+      ...periodTx.map((x, idx) => [
+        idx + 1,
+        `T${x.m}`,
+        formatDateVi(x.d),
+        x.t,
+        x.c,
+        x.n,
+        x.a,
+      ]),
+    ],
+    [6, 8, 12, 8, 18, 40, 16]
+  );
+
+  const suffix =
+    periodType === 'month'
+      ? `thang-${String(month).padStart(2, '0')}-${year}`
+      : periodType === 'quarter'
+        ? `quy-${quarter}-${year}`
+        : `nam-${year}`;
+
+  const out = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+  const blob = new Blob([out], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  triggerBlobDownload(blob, `bao-cao-thu-chi-${suffix}.xlsx`);
+}
+

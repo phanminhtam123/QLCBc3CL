@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowUpDown,
   Check,
   Download,
   FileSpreadsheet,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
   Upload,
@@ -12,7 +14,12 @@ import {
   X,
 } from 'lucide-react';
 import { ImportMode, PartyMember, ROLE_SUGGESTIONS } from '../types/chibo';
-import { downloadMemberTemplate, exportMembersExcel } from '../utils/excel';
+import {
+  downloadMemberTemplate,
+  exportMembersExcel,
+  restoreMembersOriginalOrder,
+  sortMembersByRole,
+} from '../utils/excel';
 import { createId, formatDateVi, normalizeText } from '../utils/format';
 import { MemberExcelModal } from './MemberExcelModal';
 
@@ -168,6 +175,34 @@ export function MembersTab({
   const handleExportCurrent = () => {
     exportMembersExcel(members, branchName);
     onNotify(`Đã xuất danh sách ${members.length} đảng viên ra file Excel.`);
+  };
+
+  const isOriginalOrder = useMemo(() => {
+    if (members.length <= 1) return true;
+    for (let i = 1; i < members.length; i++) {
+      const prevOrig = members[i - 1].origOrd ?? i - 1;
+      const currOrig = members[i].origOrd ?? i;
+      if (currOrig < prevOrig) return false;
+    }
+    return true;
+  }, [members]);
+
+  const handleSortByRole = () => {
+    if (members.length <= 1) return;
+    const sorted = sortMembersByRole(members);
+    setEditingIndex(null);
+    setEditDraft(null);
+    onChangeMembers(sorted);
+    onNotify('Đã sắp xếp danh sách đảng viên theo thứ tự chức vụ.');
+  };
+
+  const handleRestoreOriginalOrder = () => {
+    if (members.length <= 1) return;
+    const restored = restoreMembersOriginalOrder(members);
+    setEditingIndex(null);
+    setEditDraft(null);
+    onChangeMembers(restored);
+    onNotify('Đã khôi phục đúng thứ tự file gốc nạp vào.');
   };
 
   const handleClearAll = () => {
@@ -395,7 +430,30 @@ export function MembersTab({
           </div>
 
           {members.length > 0 && (
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {members.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleSortByRole}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 text-xs font-medium text-neutral-800 transition-colors hover:bg-neutral-50 whitespace-nowrap dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-100 dark:hover:bg-neutral-700"
+                  >
+                    <ArrowUpDown className="h-3.5 w-3.5" />
+                    Sắp xếp theo chức vụ
+                  </button>
+                  {!isOriginalOrder && (
+                    <button
+                      type="button"
+                      onClick={handleRestoreOriginalOrder}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 whitespace-nowrap dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Thứ tự gốc
+                    </button>
+                  )}
+                </>
+              )}
+
               {confirmClear ? (
                 <div className="flex items-center gap-2 text-xs">
                   <span className="font-medium text-red-700 dark:text-red-400">

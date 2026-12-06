@@ -1,0 +1,422 @@
+{
+  "entities": {
+    "BranchProfile": {
+      "title": "BranchProfile",
+      "description": "Thông tin chung của Chi bộ, gắn với tài khoản chủ sở hữu.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID người sở hữu dữ liệu Chi bộ"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Tên Chi bộ"
+        },
+        "dang": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Trực thuộc Đảng bộ"
+        },
+        "bt": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Bí thư"
+        },
+        "pbt": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Phó Bí thư"
+        },
+        "cu": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Chi ủy viên"
+        },
+        "ngay": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Ngày thành lập (YYYY-MM-DD)"
+        },
+        "dc": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Địa chỉ / Đơn vị"
+        },
+        "sdt": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Điện thoại liên hệ"
+        },
+        "gc": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Ghi chú"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời điểm tạo (serverTimestamp)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời điểm cập nhật gần nhất (serverTimestamp)"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "dang",
+        "bt",
+        "pbt",
+        "cu",
+        "ngay",
+        "dc",
+        "sdt",
+        "gc",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PartyMemberDoc": {
+      "title": "PartyMemberDoc",
+      "description": "Hồ sơ một đảng viên trong Chi bộ.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID chủ sở hữu Chi bộ"
+        },
+        "n": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150,
+          "description": "Họ và tên đảng viên"
+        },
+        "c": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Chức vụ"
+        },
+        "d": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Ngày vào Đảng (YYYY-MM-DD)"
+        },
+        "ct": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Ngày chính thức (YYYY-MM-DD)"
+        },
+        "st": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Số thẻ Đảng"
+        },
+        "gc": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Ghi chú"
+        },
+        "ord": {
+          "type": "integer",
+          "description": "Thứ tự vị trí của đảng viên trong danh sách gốc"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời điểm tạo (serverTimestamp)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời điểm cập nhật (serverTimestamp)"
+        }
+      },
+      "required": [
+        "ownerId",
+        "n",
+        "c",
+        "d",
+        "ct",
+        "st",
+        "gc",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TransactionDoc": {
+      "title": "TransactionDoc",
+      "description": "Một khoản thu hoặc chi của quỹ Chi bộ.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID chủ sở hữu Chi bộ"
+        },
+        "y": {
+          "type": "integer",
+          "description": "Năm phát sinh (1930-2100)"
+        },
+        "m": {
+          "type": "integer",
+          "description": "Tháng phát sinh (1-12)"
+        },
+        "t": {
+          "type": "string",
+          "enum": ["Thu", "Chi"],
+          "maxLength": 10,
+          "description": "Loại giao dịch: Thu hoặc Chi"
+        },
+        "c": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Danh mục thu chi"
+        },
+        "a": {
+          "type": "number",
+          "description": "Số tiền (VNĐ, > 0)"
+        },
+        "d": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Ngày phát sinh (YYYY-MM-DD)"
+        },
+        "n": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Nội dung diễn giải"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời điểm tạo (serverTimestamp)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời điểm cập nhật (serverTimestamp)"
+        }
+      },
+      "required": [
+        "ownerId",
+        "y",
+        "m",
+        "t",
+        "c",
+        "a",
+        "d",
+        "n",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OpeningBalanceDoc": {
+      "title": "OpeningBalanceDoc",
+      "description": "Quỹ tồn đầu năm theo từng năm tài chính.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID chủ sở hữu Chi bộ"
+        },
+        "year": {
+          "type": "integer",
+          "description": "Năm tài chính (1930-2100)"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Số tiền tồn đầu năm (>= 0)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời điểm tạo (serverTimestamp)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời điểm cập nhật (serverTimestamp)"
+        }
+      },
+      "required": ["ownerId", "year", "amount", "createdAt", "updatedAt"]
+    },
+    "DispatchDoc": {
+      "title": "DispatchDoc",
+      "description": "Một mục trong sổ công văn Đến / Đi của Chi bộ.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID chủ sở hữu Chi bộ"
+        },
+        "k": {
+          "type": "string",
+          "enum": ["Đến", "Đi"],
+          "maxLength": 10,
+          "description": "Loại công văn"
+        },
+        "s": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Số hiệu công văn"
+        },
+        "d": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Ngày ban hành (YYYY-MM-DD)"
+        },
+        "p": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Nơi gửi / nhận"
+        },
+        "q": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Trích yếu nội dung"
+        },
+        "n": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Ghi chú"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời điểm tạo (serverTimestamp)"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Thời điểm cập nhật (serverTimestamp)"
+        }
+      },
+      "required": [
+        "ownerId",
+        "k",
+        "s",
+        "d",
+        "p",
+        "q",
+        "n",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VoucherDoc": {
+      "title": "VoucherDoc",
+      "description": "Hồ sơ chứng từ thu/chi chuẩn TT30 lưu trong thư mục chứng từ để xuất Word và in ấn.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "txId": { "type": "integer" },
+        "txType": { "type": "string", "enum": ["Thu", "Chi"], "maxLength": 10 },
+        "txCategory": { "type": "string", "maxLength": 80 },
+        "templateId": {
+          "type": "string",
+          "enum": [
+            "nuoc_uong_thang",
+            "hop_cuoi_nam",
+            "tien_an",
+            "danh_sach_tham_hoi",
+            "phieu_tham_hoi",
+            "chi_ho_tro",
+            "danh_sach_thu"
+          ],
+          "maxLength": 40
+        },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "folderPath": { "type": "string", "maxLength": 120 },
+        "branchName": { "type": "string", "maxLength": 200 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "location": { "type": "string", "maxLength": 120 },
+        "voucherDate": { "type": "string", "maxLength": 20 },
+        "leftSignerTitle": { "type": "string", "maxLength": 120 },
+        "leftSignerName": { "type": "string", "maxLength": 120 },
+        "rightSignerTitle": { "type": "string", "maxLength": 120 },
+        "rightSignerName": { "type": "string", "maxLength": 120 },
+        "amountColLabel": { "type": "string", "maxLength": 80 },
+        "detailColLabel": { "type": "string", "maxLength": 80 },
+        "totalAmount": { "type": "number" },
+        "rows": { "type": "array", "description": "Danh sách người nhận/nộp (1..200 mục)" },
+        "createdAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "txId",
+        "txType",
+        "txCategory",
+        "templateId",
+        "fileName",
+        "folderPath",
+        "branchName",
+        "title",
+        "location",
+        "voucherDate",
+        "leftSignerTitle",
+        "leftSignerName",
+        "rightSignerTitle",
+        "rightSignerName",
+        "amountColLabel",
+        "detailColLabel",
+        "totalAmount",
+        "rows",
+        "createdAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/BranchProfile" },
+      "description": "Hồ sơ thông tin chung của Chi bộ, chỉ chủ sở hữu xác thực email mới được đọc/ghi."
+    },
+    "/users/{userId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/PartyMemberDoc" },
+      "description": "Danh sách đảng viên thuộc Chi bộ."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/TransactionDoc" },
+      "description": "Sổ thu chi quỹ Chi bộ theo tháng/quý/năm."
+    },
+    "/users/{userId}/openingBalances/{yearId}": {
+      "schema": { "$ref": "#/entities/OpeningBalanceDoc" },
+      "description": "Số dư quỹ tồn đầu năm theo từng năm."
+    },
+    "/users/{userId}/dispatches/{dispatchId}": {
+      "schema": { "$ref": "#/entities/DispatchDoc" },
+      "description": "Sổ công văn Đến - Đi của Chi bộ."
+    },
+    "/users/{userId}/vouchers/{voucherId}": {
+      "schema": { "$ref": "#/entities/VoucherDoc" },
+      "description": "Thư mục lưu trữ chứng từ thu - chi (TT30) để mở xem, xuất Word và in ấn."
+    }
+  }
+}

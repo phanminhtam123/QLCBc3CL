@@ -13,6 +13,10 @@ export interface ChiBoInfo {
 
 export interface PartyMember {
   id?: string;
+  /** Thứ tự vị trí hiện tại trong danh sách (giữ nguyên thứ tự file gốc) */
+  ord?: number;
+  /** Thứ tự vị trí gốc khi nạp từ file Excel (dùng để khôi phục sau khi sắp xếp) */
+  origOrd?: number;
   /** Họ và tên */
   n: string;
   /** Chức vụ */
@@ -31,6 +35,7 @@ export type TransactionType = 'Thu' | 'Chi';
 
 export interface Transaction {
   id: number;
+  docId?: string;
   y: number;
   m: number;
   t: TransactionType;
@@ -44,6 +49,7 @@ export type DispatchKind = 'Đến' | 'Đi';
 
 export interface Dispatch {
   id: number;
+  docId?: string;
   k: DispatchKind;
   s: string;
   d: string;
@@ -52,16 +58,60 @@ export interface Dispatch {
   n: string;
 }
 
+export type VoucherTemplateId =
+  | 'nuoc_uong_thang'
+  | 'hop_cuoi_nam'
+  | 'tien_an'
+  | 'danh_sach_tham_hoi'
+  | 'phieu_tham_hoi'
+  | 'chi_ho_tro'
+  | 'danh_sach_thu';
+
+export interface VoucherRowItem {
+  name: string;
+  role: string;
+  visitorName?: string;
+  reason?: string;
+  amount: number;
+  note?: string;
+}
+
+export interface VoucherRecord {
+  id: string;
+  txId: number;
+  txType: TransactionType;
+  txCategory: string;
+  templateId: VoucherTemplateId;
+  fileName: string;
+  folderPath: string;
+  branchName: string;
+  title: string;
+  location: string;
+  voucherDate: string;
+  leftSignerTitle: string;
+  leftSignerName: string;
+  rightSignerTitle: string;
+  rightSignerName: string;
+  amountColLabel: string;
+  detailColLabel: string;
+  totalAmount: number;
+  rows: VoucherRowItem[];
+  createdAtMs: number;
+}
+
 export interface ChiBoData {
   info: ChiBoInfo;
   mem: PartyMember[];
   tx: Transaction[];
   cv: Dispatch[];
   open: Record<string, number>;
+  vouchers?: VoucherRecord[];
   t?: number;
 }
 
-export type TabKey = 'members' | 'info' | 'finance' | 'dispatch' | 'backup';
+export type TabKey = 'members' | 'info' | 'finance' | 'reports' | 'dispatch' | 'backup';
+
+export type ReportPeriodType = 'month' | 'quarter' | 'year';
 
 export type ImportMode = 'merge' | 'replace' | 'append';
 
